@@ -7,7 +7,7 @@
 <meta name="description" content="Cruza alunos não localizados do Sistema Presença (Bolsa Família) com as matrículas do Gestor Escolar.">
 <meta name="theme-color" content="#548235">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23548235'/%3E%3Ccircle cx='14' cy='14' r='6' fill='none' stroke='white' stroke-width='3'/%3E%3Cpath d='M19 19l7 7' stroke='%23FFF2CC' stroke-width='3.4' stroke-linecap='round'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/style.css?v=__VERSAO__">
 </head>
 <body>
 <header class="top">
@@ -27,6 +27,7 @@
     <button role="tab" class="tab" data-tab="ge" disabled>Gestor Escolar <span class="n" data-n="ge"></span></button>
     <button role="tab" class="tab" data-tab="localizados" disabled>Alunos localizados <span class="n" data-n="localizados"></span></button>
     <button role="tab" class="tab" data-tab="nao-localizados" disabled>Alunos não localizados <span class="n" data-n="nao-localizados"></span></button>
+    <button role="tab" class="tab" data-tab="possiveis" disabled data-tip="Não localizados pelas regras, mas com dados muito parecidos no Gestor Escolar">Possíveis localizados <span class="n" data-n="possiveis"></span></button>
   </nav>
 </header>
 
@@ -59,7 +60,7 @@
         <div class="hint">
           <b>Colunas lidas pelo nome</b> (a ordem não importa):<br>
           Obrigatórias: <code>NIS</code>, <code>Nome do Aluno</code>, <code>Data de Nascimento</code>, <code>Nome do Responsável</code>.<br>
-          Opcionais: <code>Situação</code>, <code>UF</code>, <code>Município</code>, <code>INEP</code>, <code>Escola</code>, <code>Dependência</code>, <code>Série do Estudante</code>.<br>
+          Opcionais: <code>CPF</code>, <code>Situação</code>, <code>UF</code>, <code>Município</code>, <code>INEP</code>, <code>Escola</code>, <code>Dependência</code>, <code>Série do Estudante</code>.<br>
           As linhas de título acima do cabeçalho são ignoradas.
         </div>
       </fieldset>
@@ -81,7 +82,8 @@
         <div class="hint">
           <b>Colunas lidas pelo nome</b> (colunas a mais são ignoradas):<br>
           Obrigatórias: <code>ALUNOS</code>, <code>DATA DE NASCIMENTO</code>, <code>FILIAÇÃO1</code>.<br>
-          Recomendadas: <code>FILIAÇÃO2</code>, <code>TURMA</code>, <code>INEP ESCOLA</code>, <code>ESCOLA</code>.
+          Recomendadas: <code>CPF</code>, <code>FILIAÇÃO2</code>, <code>TURMA</code>, <code>INEP ESCOLA</code>, <code>ESCOLA</code>, <code>SITUAÇÃO DA MATRÍCULA</code>.<br>
+          Com <code>SITUAÇÃO DA MATRÍCULA</code>, só as linhas “Ativo” são consideradas.
         </div>
       </fieldset>
     </div>
@@ -89,21 +91,35 @@
     
     <div id="resultado" hidden>
       <h2 class="h2">Resultado do cruzamento</h2>
-      <div class="stats">
+      <div class="stats" id="stats">
         <div class="stat"><span class="v" id="s-pbf">–</span><span class="l">Não localizados no Sistema Presença</span></div>
         <div class="stat"><span class="v" id="s-ge">–</span><span class="l">Matrículas no Gestor Escolar</span></div>
-        <div class="stat ok"><span class="v" id="s-loc">–</span><span class="l">Alunos localizados <em id="s-pct"></em></span></div>
+        <div class="stat ok"><span class="v" id="s-loc">–</span><span class="l">Alunos localizados <em id="s-pct"></em></span>
+          <div class="meter" aria-hidden="true"><div class="meter-fill" id="s-meter"></div></div></div>
         <div class="stat warn"><span class="v" id="s-nao">–</span><span class="l">Continuam não localizados</span></div>
+        <button class="stat maybe" type="button" data-go="possiveis" data-tip="Clique para ver e conferir os possíveis localizados">
+          <span class="v" id="s-pos">–</span><span class="l">Possíveis localizados <small>dados parecidos — conferir</small></span></button>
       </div>
       <div class="card">
-        <h3 class="h3">Localizados por regra de busca</h3>
+        <div class="card-head">
+          <h3 class="h3">Localizados por regra de busca</h3>
+          <span class="muted small">Passe o mouse sobre o código para ver o significado</span>
+        </div>
         <ul class="rules" id="rules"></ul>
+        <div class="rule-legend" id="rule-legend" aria-label="Legenda dos códigos das regras">
+          <span class="lg-title">Legenda:</span>
+          <span class="chip"><b>CPF</b> CPF do aluno</span>
+          <span class="chip"><b>N</b> Nome do aluno</span>
+          <span class="chip"><b>F1</b> / <b>F2</b> Filiação 1 / 2 do Gestor Escolar (comparada ao responsável do Sistema Presença)</span>
+          <span class="chip"><b>D</b> Data de nascimento</span>
+        </div>
         <p class="muted" id="varias" hidden></p>
         <p class="muted" id="meta-info"></p>
       </div>
             <div class="go">
         <button class="btn primary" data-go="localizados" type="button">Ver alunos localizados</button>
         <button class="btn" data-go="nao-localizados" type="button">Ver não localizados</button>
+        <button class="btn" data-go="possiveis" type="button">Ver possíveis localizados</button>
       </div>
     </div>
   </section>
@@ -121,7 +137,7 @@
         <button class="btn" id="b-print" type="button">🖶 Imprimir</button>
       </div>
     </div>
-    <p id="legenda" class="muted legend" hidden></p>
+    <div id="legenda" class="tab-intro" hidden></div>
     <div class="tablewrap" id="tablewrap" tabindex="0" aria-label="Tabela de registros"></div>
     <div class="pager">
       <div class="count">Quantidade de registros: <b id="cnt">0</b> <span id="cnt-f" class="muted"></span></div>
@@ -138,7 +154,34 @@
 </main>
 
 <div id="toasts" class="toasts" aria-live="polite"></div>
-<footer class="foot">Localiza Aluno · versão <b id="versao">…</b> · os arquivos são processados em memória e descartados após o uso.<br>Desenvolvido por <a href="https://github.com/andersonneto" target="_blank" rel="noopener"><strong>Anderson Marques Neto</strong></a></footer>
+<footer class="foot">
+  <div class="foot-in">
+    <div class="foot-brand">
+      <svg class="foot-logo" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#548235"/><circle cx="14" cy="14" r="6" fill="none" stroke="#fff" stroke-width="3"/><path d="M19 19l7 7" stroke="#FFF2CC" stroke-width="3.4" stroke-linecap="round"/></svg>
+      <span class="foot-name">Localiza Aluno</span>
+      <span class="foot-ver">versão <b id="versao">__VERSAO__</b></span>
+    </div>
+    <p class="foot-priv"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10V7a5 5 0 0 1 10 0v3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><rect x="4.5" y="10" width="15" height="11" rx="2.5" fill="currentColor"/></svg>
+      Os arquivos são processados em memória e descartados após o uso.</p>
+    <p class="foot-dev">Desenvolvido por <a href="https://github.com/andersonneto" target="_blank" rel="noopener">Anderson Marques Neto</a></p>
+  </div>
+</footer>
+<div id="tip" class="tip" role="tooltip" hidden></div>
+
+<!-- Detalhes de um aviso de importação (linhas citadas) -->
+<dialog id="det" aria-labelledby="det-title">
+  <div class="vbar">
+    <strong id="det-title">Aviso</strong>
+    <span class="grow"></span>
+    <button class="btn sm" id="det-close" type="button" aria-label="Fechar">✕</button>
+  </div>
+  <div class="det-body">
+    <p id="det-msg" class="det-msg"></p>
+    <p class="muted small">Use o número da linha, o nome e a data de nascimento para encontrar o aluno no arquivo e corrigir no sistema de origem.</p>
+    <div id="det-table" class="tablewrap det-table"></div>
+    <p id="det-nota" class="muted small"></p>
+  </div>
+</dialog>
 
 <!-- Visualização do PDF -->
 <dialog id="viewer">
@@ -152,6 +195,6 @@
   <iframe id="v-frame" title="Pré-visualização do relatório"></iframe>
 </dialog>
 
-<script src="/app.js"></script>
+<script src="/app.js?v=__VERSAO__"></script>
 </body>
 </html>

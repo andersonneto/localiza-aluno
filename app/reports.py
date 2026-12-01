@@ -156,7 +156,7 @@ def build_pdf(*, titulo: list[str], colunas: list[dict], linhas: list[dict], met
 # Relatórios específicos
 # --------------------------------------------------------------------------
 
-def pdf_nao_localizados(res) -> bytes:
+def pdf_nao_localizados(res, linhas: list[dict] | None = None) -> bytes:
     return build_pdf(
         titulo=["ALUNOS NÃO LOCALIZADOS - SISTEMA PRESENÇA"],
         colunas=[
@@ -166,11 +166,11 @@ def pdf_nao_localizados(res) -> bytes:
             {"h": "D. NASC", "key": "nasc", "w": 70, "align": "c"},
             {"h": "RESPONSÁVEL", "key": "resp", "w": 314},
         ],
-        linhas=res.nao_localizados, meta=res.meta,
+        linhas=res.nao_localizados if linhas is None else linhas, meta=res.meta,
     )
 
 
-def pdf_localizados(res) -> bytes:
+def pdf_localizados(res, linhas: list[dict] | None = None) -> bytes:
     mes = res.meta.get("mes_ref", "")
     d = [f"{k} = {REGRAS_DESC[k]}" for k in REGRAS]
     nota = ["*Metodologia de busca: " + "; ".join(d[:3]) + ";", "; ".join(d[3:]) + "."]
@@ -191,16 +191,41 @@ def pdf_localizados(res) -> bytes:
             {"h": "ESCOLA", "key": "escola_ge", "w": 142},
             {"h": "BUSCA*", "key": "busca", "w": 30, "align": "c"},
         ],
-        linhas=res.localizados, meta=res.meta, nota=nota,
+        linhas=res.localizados if linhas is None else linhas, meta=res.meta, nota=nota,
     )
 
 
-def pdf_pbf(res) -> bytes:
+def pdf_possiveis(res, linhas: list[dict] | None = None) -> bytes:
+    nota = ["*Sugestões para conferência: o aluno NÃO foi localizado pelas regras exatas, mas há no Gestor Escolar "
+            "um registro com pelo menos dois destes dados parecidos:",
+            "nome do aluno, nome do responsável (Filiação 1 ou 2) e data de nascimento. Confirme antes de atualizar "
+            "o endereço escolar."]
+    return build_pdf(
+        titulo=["POSSÍVEIS LOCALIZADOS - DADOS SEMELHANTES ENTRE SISTEMA PRESENÇA E GESTOR ESCOLAR",
+                "MÊS DE REFERÊNCIA: " + res.meta.get("mes_ref", "")],
+        colunas=[
+            {"h": "N.", "key": "_n", "w": 20, "align": "c"},
+            {"h": "NIS", "key": "nis", "w": 54, "align": "c"},
+            {"h": "NOME (PRESENÇA)", "key": "nome", "w": 138},
+            {"h": "D. NASC", "key": "nasc", "w": 44, "align": "c"},
+            {"h": "RESPONSÁVEL", "key": "resp", "w": 118},
+            {"h": "NOME (GESTOR)", "key": "nome_ge", "w": 138},
+            {"h": "D. NASC GE", "key": "nasc_ge", "w": 44, "align": "c"},
+            {"h": "TURMA", "key": "turma", "w": 48, "align": "c"},
+            {"h": "ESCOLA", "key": "escola_ge", "w": 120},
+            {"h": "SEMEL.*", "key": "semelhanca", "w": 34, "align": "c"},
+        ],
+        linhas=res.possiveis if linhas is None else linhas, meta=res.meta, nota=nota,
+    )
+
+
+def pdf_pbf(res, linhas: list[dict] | None = None) -> bytes:
     return build_pdf(
         titulo=["DADOS IMPORTADOS - SISTEMA PRESENÇA (ALUNOS NÃO LOCALIZADOS)"],
         colunas=[
             {"h": "N.", "key": "_n", "w": 28, "align": "c"},
             {"h": "NIS", "key": "nis", "w": 66, "align": "c"},
+            {"h": "CPF", "key": "cpf", "w": 66, "align": "c", "opcional": True},
             {"h": "NOME DO ALUNO", "key": "nome", "w": 190},
             {"h": "D. NASC", "key": "nasc", "w": 50, "align": "c"},
             {"h": "RESPONSÁVEL", "key": "resp", "w": 170},
@@ -210,16 +235,17 @@ def pdf_pbf(res) -> bytes:
             {"h": "ESCOLA", "key": "escola", "w": 120, "opcional": True},
             {"h": "DEPENDÊNCIA", "key": "dependencia", "w": 70, "opcional": True},
         ],
-        linhas=res.pbf, meta=res.meta,
+        linhas=res.pbf if linhas is None else linhas, meta=res.meta,
     )
 
 
-def pdf_ge(res) -> bytes:
+def pdf_ge(res, linhas: list[dict] | None = None) -> bytes:
     return build_pdf(
         titulo=["ALUNOS COM MATRÍCULA ATIVA - GESTOR ESCOLAR"],
         colunas=[
             {"h": "N.", "key": "_n", "w": 30, "align": "c"},
             {"h": "NOME DO ALUNO", "key": "nome", "w": 200},
+            {"h": "CPF", "key": "cpf", "w": 62, "align": "c", "opcional": True},
             {"h": "D. NASC", "key": "nasc", "w": 52, "align": "c"},
             {"h": "FILIAÇÃO 1", "key": "f1", "w": 140},
             {"h": "FILIAÇÃO 2", "key": "f2", "w": 140},
@@ -227,7 +253,7 @@ def pdf_ge(res) -> bytes:
             {"h": "INEP", "key": "inep", "w": 46, "align": "c"},
             {"h": "ESCOLA", "key": "escola", "w": 130},
         ],
-        linhas=res.ge, meta=res.meta, rotulo_qtd="registros", mostrar_exportado=False,
+        linhas=res.ge if linhas is None else linhas, meta=res.meta, rotulo_qtd="registros", mostrar_exportado=False,
     )
 
 
@@ -236,16 +262,21 @@ def pdf_ge(res) -> bytes:
 # --------------------------------------------------------------------------
 
 CSV_COLS = {
-    "pbf": [("NIS", "nis"), ("Nome do Aluno", "nome"), ("Data de Nascimento", "nasc"),
+    "pbf": [("NIS", "nis"), ("CPF", "cpf"), ("Nome do Aluno", "nome"), ("Data de Nascimento", "nasc"),
             ("Nome do Responsável", "resp"), ("Situação", "situacao"), ("INEP", "inep"),
             ("Escola", "escola"), ("Dependência", "dependencia"), ("Série do Estudante", "serie")],
     "ge": [("ALUNOS", "nome"), ("DATA DE NASCIMENTO", "nasc"), ("FILIAÇÃO1", "f1"), ("FILIAÇÃO2", "f2"),
-           ("TURMA", "turma"), ("INEP ESCOLA", "inep"), ("ESCOLA", "escola")],
-    "localizados": [("NIS", "nis"), ("Nome do Aluno", "nome"), ("Data de Nascimento", "nasc"),
+           ("TURMA", "turma"), ("INEP ESCOLA", "inep"), ("ESCOLA", "escola"), ("CPF", "cpf")],
+    "localizados": [("NIS", "nis"), ("CPF", "cpf"), ("Nome do Aluno", "nome"), ("Data de Nascimento", "nasc"),
                     ("Nome do Responsável (PBF)", "resp"), ("Filiação 1", "f1"), ("Filiação 2", "f2"),
                     ("Turma", "turma"), ("INEP", "inep_ge"), ("Escola", "escola_ge"), ("Busca", "busca")],
-    "nao-localizados": [("NIS", "nis"), ("Nome do Aluno", "nome"), ("Data de Nascimento", "nasc"),
+    "nao-localizados": [("NIS", "nis"), ("CPF", "cpf"), ("Nome do Aluno", "nome"), ("Data de Nascimento", "nasc"),
                         ("Nome do Responsável", "resp")],
+    "possiveis": [("NIS", "nis"), ("CPF", "cpf"), ("Nome do Aluno (Sistema Presença)", "nome"),
+                  ("Data de Nascimento (Sistema Presença)", "nasc"), ("Nome do Responsável (Sistema Presença)", "resp"),
+                  ("Nome do Aluno (Gestor Escolar)", "nome_ge"), ("Data de Nascimento (Gestor Escolar)", "nasc_ge"),
+                  ("Filiação 1", "f1"), ("Filiação 2", "f2"), ("Turma", "turma"), ("INEP", "inep_ge"),
+                  ("Escola", "escola_ge"), ("Semelhança", "semelhanca"), ("Por que é parecido", "motivo")],
 }
 
 
